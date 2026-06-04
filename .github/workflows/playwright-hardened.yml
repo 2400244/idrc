@@ -9,6 +9,11 @@ jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    # Run inside the official Playwright image: browsers + OS deps are PRE-INSTALLED,
+    # so there is no browser download or extraction step (that's where the job was hanging).
+    # Keep this tag in sync with the @playwright/test version in package.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.59.1-noble
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -19,37 +24,6 @@ jobs:
       run: npm install                     # tolerates lockfile drift; regenerate + commit the
                                            # lockfile and switch back to `npm ci` for reproducible builds
 
-    # Cache the downloaded browsers so a flaky CDN download isn't on the critical path every run.
-    # After one successful run the binary is restored instead of re-downloading ~170 MB.
-    - name: Cache Playwright browsers
-      uses: actions/cache@v4
-      id: pw-cache
-      with:
-        path: ~/.cache/ms-playwright
-        key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-
-    # Install OS dependencies separately (this is the part that needs root/apt).
-    - name: Install Playwright OS dependencies
-      run: npx playwright install-deps chromium
-
-    # Browser binary install, with a SHORT timeout so it fails fast instead of hanging
-    # for the full job timeout. DEBUG logs the exact extraction/registry step if it stalls.
-    - name: Install Playwright Chromium
-      timeout-minutes: 8
-      run: npx playwright install chromium
-      env:
-        DEBUG: pw:install
-
+    # No `playwright install` needed — the browser binaries already live in the image.
     - name: Run Playwright tests
       run: npx playwright test --project "chromium" --workers 1 --global-timeout 120000 -x
-
-    # ----------------------------------------------------------------------------------
-    # ALTERNATIVE: if the CDN download keeps being flaky, use the official Playwright
-    # Docker image instead, which ships browsers + OS deps pre-installed (no download
-    # step needed). To switch:
-    #   1. Add this under `test:` (sibling of `runs-on`), matching your Playwright version:
-    #        container:
-    #          image: mcr.microsoft.com/playwright:v1.59.1-noble
-    #   2. Delete the "Cache Playwright browsers", "Install Playwright OS dependencies",
-    #      and "Install Playwright Chromium" steps above.
-    # ----------------------------------------------------------------------------------
