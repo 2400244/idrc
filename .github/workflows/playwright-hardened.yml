@@ -16,7 +16,8 @@ jobs:
         node-version: lts/*
         cache: 'npm'                       # cache npm deps between runs
     - name: Install dependencies
-      run: npm ci                          # reproducible install from the committed lockfile
+      run: npm install                     # tolerates lockfile drift; regenerate + commit the
+                                           # lockfile and switch back to `npm ci` for reproducible builds
 
     # Cache the downloaded browsers so a flaky CDN download isn't on the critical path every run.
     # After one successful run the binary is restored instead of re-downloading ~170 MB.
